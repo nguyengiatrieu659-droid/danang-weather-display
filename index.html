@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TT Đà Nẵng">
+  <meta name="theme-color" content="#090d16">
+  <meta name="format-detection" content="telephone=no">
+  <title>Thời Tiết Đà Nẵng</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <style>
+    :root {
+      --bg: #090d16;
+      --bg-glow-1: rgba(56, 189, 248, 0.14);
+      --bg-glow-2: rgba(99, 102, 241, 0.10);
+      --card: rgba(17, 24, 39, 0.78);
+      --card-solid: #111827;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.16);
+      --bad: #fb7185;
+      --bad-bg: rgba(251, 113, 133, 0.16);
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.15);
+      --radius: 18px;
+      --pad: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 8%, var(--bg-glow-1), transparent 42%),
+        radial-gradient(circle at 88% 12%, var(--bg-glow-2), transparent 45%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior-y: contain;
+    }
+
+    body.night-dim::after {
+      content: "";
+      position: fixed;
+      top: 0; right: 0; bottom: 0; left: 0;
+      background: rgba(0, 0, 0, 0.48);
+      pointer-events: none;
+      z-index: 900;
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+    }
+
+    /* Header */
+    .topbar {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .clock-block {
+      min-width: 0;
+    }
+
+    .clock-row {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: baseline;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .clock {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .clock-sec {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-line {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      gap: 8px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      font-size: 16px;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .icon-btn.active {
+      background: var(--sky-bg);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--sky);
+    }
+
+    .icon-btn.spinning svg {
+      -webkit-animation: spin 0.9s linear infinite;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @-webkit-keyframes spin { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    /* Status Banner */
+    .status-bar {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      background: var(--warn-bg);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+    }
+    .status-bar.show { display: block; }
+    .status-bar.err {
+      background: var(--bad-bg);
+      border-color: rgba(251, 113, 133, 0.4);
+      color: #fecdd3;
+    }
+
+    /* Layout Grid */
+    .main-grid {
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--pad);
+      margin-bottom: 12px;
+    }
+
+    .card-title-row {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+
+    /* Hero Weather */
+    .hero {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hero-left {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .hero-icon {
+      width: 62px;
+      height: 62px;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .hero-temp {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 0.96;
+      letter-spacing: -2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-unit {
+      font-size: 24px;
+      font-weight: 500;
+      color: var(--muted);
+      vertical-align: top;
+      letter-spacing: 0;
+    }
+
+    .hero-desc {
+      font-size: 15px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .hero-right {
+      text-align: right;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.55;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .hero-right strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* 4 Metrics */
+    .metrics {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin: 0 -5px 7px -5px;
+    }
+
+    .metric-wrap {
+      width: 50%;
+      padding: 0 5px 10px 5px;
+    }
+
+    .metric {
+      background: var(--card);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      height: 100%;
+    }
+
+    .metric-head {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.4px;
+    }
+
+    .metric-val small {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .metric-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--muted);
+    }
+
+    .pill.good { background: var(--good-bg); color: var(--good); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .pill.bad  { background: var(--bad-bg); color: var(--bad); }
+    .pill.sky  { background: var(--sky-bg); color: var(--sky); }
+
+    /* Gear Checklist */
+    .day-tabs {
+      display: -webkit-flex;
+      display: flex;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .day-tab {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .day-tab.active {
+      background: rgba(56, 189, 248, 0.2);
+      color: var(--sky);
+    }
+
+    .verdict {
+      font-size: 13px;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.55);
+      border-left: 3px solid var(--sky);
+      padding: 8px 10px;
+      border-radius: 0 10px 10px 0;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+
+    .gear-list {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .gear-item {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: flex-start;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 10px 11px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+    }
+
+    .gear-item.level-bad {
+      background: rgba(251, 113, 133, 0.08);
+      border-color: rgba(251, 113, 133, 0.34);
+    }
+
+    .gear-item.level-warn {
+      background: rgba(251, 191, 36, 0.08);
+      border-color: rgba(251, 191, 36, 0.32);
+    }
+
+    .gear-item.level-sky {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+
+    .gear-item.level-good {
+      background: rgba(52, 211, 153, 0.06);
+      border-color: rgba(52, 211, 153, 0.22);
+    }
+
+    .gear-emoji {
+      font-size: 24px;
+      line-height: 1;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      -webkit-flex-shrink: 0;
+      flex-shrink: 0;
+    }
+
+    .gear-body {
+      -webkit-flex: 1;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .gear-top {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .gear-name {
+      font-size: 14.5px;
+      font-weight: 700;
+    }
+
+    .gear-reason {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.38;
+    }
+
+    /* Hourly Strip */
+    .hourly-scroll {
+      display: -webkit-flex;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+
+    .hourly-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .h-item {
+      -webkit-flex: 0 0 68px;
+      flex: 0 0 68px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+
+    .h-item.now {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .h-time {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .h-icon {
+      font-size: 19px;
+      margin: 4px 0;
+      line-height: 1.1;
+    }
+
+    .h-temp {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .h-meta {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      line-height: 1.35;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .h-rain { color: var(--sky); }
+    .h-uv   { color: var(--warn); }
+    .h-pm   { color: #cbd5e1; }
+
+    /* Windy Map */
+    .map-tabs {
+      display: -webkit-flex;
+      display: flex;
+      gap: 4px;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+    }
+
+    .map-tab {
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .map-tab.active {
+      background: var(--sky-bg);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--sky);
+    }
+
+    .map-frame-wrap {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .map-frame-wrap.collapsed {
+      display: none;
+    }
+
+    .map-frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    .map-placeholder {
+      position: absolute;
+      top: 0; right: 0; bottom: 0; left: 0;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 16px;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--sky);
+      color: #082f49;
+      cursor: pointer;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.65);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--dim);
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .footer a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    /* Landscape optimizations (iPhone 6s Plus landscape: 736x414) */
+    @media (min-width: 680px) {
+      .main-grid {
+        display: -webkit-flex;
+        display: flex;
+        gap: 12px;
+        -webkit-align-items: flex-start;
+        align-items: flex-start;
+      }
+
+      .col-left {
+        width: 48%;
+        -webkit-flex-shrink: 0;
+        flex-shrink: 0;
+      }
+
+      .col-right {
+        width: 52%;
+        -webkit-flex: 1;
+        flex: 1;
+        min-width: 0;
+      }
+
+      .map-frame-wrap {
+        height: 255px;
+      }
+
+      .hero-temp {
+        font-size: 46px;
+      }
+    }
+
+    /* Settings Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0; right: 0; bottom: 0; left: 0;
+      background: rgba(2, 6, 23, 0.78);
+      -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px);
+      z-index: 1000;
+      padding: 20px 14px;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.open {
+      display: block;
+    }
+
+    .modal {
+      max-width: 440px;
+      margin: 12px auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+    }
+
+    .modal h2 {
+      font-size: 16px;
+      margin: 0 0 12px 0;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1e293b;
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .field-row {
+      display: -webkit-flex;
+      display: flex;
+      gap: 8px;
+    }
+
+    .field-row .field {
+      -webkit-flex: 1;
+      flex: 1;
+    }
+
+    .toggle-row {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .modal-actions {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-justify-content: flex-end;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .tip-box {
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 10px;
+      padding: 9px 10px;
+      line-height: 1.45;
+      margin-top: 10px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      -webkit-transform: translateX(-50%);
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      z-index: 1100;
+      opacity: 0;
+      pointer-events: none;
+      -webkit-transition: opacity 0.2s;
+      transition: opacity 0.2s;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="clock-block">
+        <div class="clock-row">
+          <span class="clock" id="clock">--:--</span>
+          <span class="clock-sec" id="clockSec">--</span>
+        </div>
+        <div class="sub-line" id="dateLine">Đang tải thông tin · Đà Nẵng</div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="dimBtn" title="Làm dịu màn hình ban đêm" aria-label="Chế độ ban đêm">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="icon-btn" id="refreshBtn" title="Cập nhật ngay" aria-label="Cập nhật ngay">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="Cài đặt" aria-label="Cài đặt">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="status-bar" id="statusBar"></div>
+
+    <div class="main-grid">
+      <!-- LEFT COLUMN -->
+      <div class="col-left">
+        <!-- Hero -->
+        <section class="card">
+          <div class="hero">
+            <div class="hero-left">
+              <div class="hero-icon" id="heroIcon"></div>
+              <div>
+                <div class="hero-temp"><span id="curTemp">--</span><span class="hero-unit">°C</span></div>
+                <div class="hero-desc" id="curDesc">Đang tải dữ liệu...</div>
+              </div>
+            </div>
+            <div class="hero-right">
+              <div>Cảm giác: <strong id="curFeel">--°C</strong></div>
+              <div>Cao / Thấp: <strong id="todayRange">-- / --°</strong></div>
+              <div>Gió: <strong id="curWind">-- km/h</strong></div>
+              <div id="sunTimes">☀ --:-- · ☾ --:--</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 Key Metrics -->
+        <div class="metrics">
+          <div class="metric-wrap">
+            <div class="metric">
+              <div class="metric-head"><span>ĐỘ ẨM</span><span class="pill" id="humBadge">--</span></div>
+              <div class="metric-val"><span id="curHum">--</span><small>%</small></div>
+              <div class="metric-sub" id="humSub">Đang cập nhật...</div>
+            </div>
+          </div>
+          <div class="metric-wrap">
+            <div class="metric">
+              <div class="metric-head"><span>BỤI PM2.5</span><span class="pill" id="pmBadge">--</span></div>
+              <div class="metric-val"><span id="curPM">--</span><small>µg/m³</small></div>
+              <div class="metric-sub" id="pmSub">US AQI: --</div>
+            </div>
+          </div>
+          <div class="metric-wrap">
+            <div class="metric">
+              <div class="metric-head"><span>NẮNG / UV</span><span class="pill" id="uvBadge">--</span></div>
+              <div class="metric-val"><span id="curUV">--</span><small>UV</small></div>
+              <div class="metric-sub" id="uvSub">Đỉnh hôm nay: --</div>
+            </div>
+          </div>
+          <div class="metric-wrap">
+            <div class="metric">
+              <div class="metric-head"><span>KHẢ NĂNG MƯA</span><span class="pill" id="rainBadge">--</span></div>
+              <div class="metric-val"><span id="curRainProb">--</span><small>%</small></div>
+              <div class="metric-sub" id="rainSub">Lượng mưa: -- mm</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gear Decision -->
+        <section class="card">
+          <div class="card-title-row">
+            <span class="card-title">Nên mang gì theo?</span>
+            <div class="day-tabs">
+              <button class="day-tab active" data-day="0" id="tabToday">Hôm nay</button>
+              <button class="day-tab" data-day="1" id="tabTomorrow">Ngày mai</button>
+            </div>
+          </div>
+          <div class="verdict" id="gearVerdict">Đang phân tích dữ liệu thời tiết &amp; chất lượng không khí...</div>
+          <div class="gear-list" id="gearList"></div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div class="col-right">
+        <!-- Hourly -->
+        <section class="card">
+          <div class="card-title-row">
+            <span class="card-title" id="hourlyTitle">Dự báo theo giờ (18 giờ tới)</span>
+            <span class="pill sky" id="updateTag">Chưa cập nhật</span>
+          </div>
+          <div class="hourly-scroll" id="hourlyScroll"></div>
+        </section>
+
+        <!-- Windy Map -->
+        <section class="card">
+          <div class="card-title-row">
+            <span class="card-title">Bản đồ trực tiếp Windy</span>
+            <div class="map-tabs" id="mapTabs">
+              <button class="map-tab active" data-layer="rain">Mưa</button>
+              <button class="map-tab" data-layer="wind">Gió</button>
+              <button class="map-tab" data-layer="temp">Nhiệt</button>
+              <button class="map-tab" data-layer="clouds">Mây</button>
+              <button class="map-tab" data-layer="off" id="mapToggleBtn">Ẩn</button>
+            </div>
+          </div>
+          <div class="map-frame-wrap" id="mapWrap">
+            <div class="map-placeholder" id="mapPlaceholder">
+              <div>Đang chuẩn bị bản đồ Windy cho Đà Nẵng...</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="footer">
+      Số liệu: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (thời tiết, UV, PM2.5/AQI) · Bản đồ: <a href="https://www.windy.com/" target="_blank" rel="noopener">Windy.com</a><br>
+      <span id="locFooter">Đà Nẵng (16.0544, 108.2022) · Tự làm mới mỗi 15 phút</span>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h2>Cài đặt màn hình &amp; ngưỡng gợi ý</h2>
+      <div class="field">
+        <label for="presetSelect">Khu vực tại Đà Nẵng</label>
+        <select id="presetSelect">
+          <option value="16.0544,108.2022,Trung tâm Đà Nẵng">Trung tâm Đà Nẵng (Hải Châu)</option>
+          <option value="16.0595,108.2464,Sơn Trà / Mỹ Khê">Sơn Trà / Biển Mỹ Khê</option>
+          <option value="16.0040,108.2602,Ngũ Hành Sơn">Ngũ Hành Sơn</option>
+          <option value="16.0718,108.1510,Liên Chiểu">Liên Chiểu</option>
+          <option value="16.0170,108.2040,Cẩm Lệ">Cẩm Lệ</option>
+          <option value="15.9935,108.1050,Hòa Vang">Hòa Vang</option>
+          <option value="custom,custom,Tùy chỉnh">Tự nhập tọa độ...</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="latInput">Vĩ độ (Lat)</label>
+          <input type="number" step="0.0001" id="latInput">
+        </div>
+        <div class="field">
+          <label for="lonInput">Kinh độ (Lon)</label>
+          <input type="number" step="0.0001" id="lonInput">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="rainThresh">Ngưỡng áo mưa (% mưa)</label>
+          <input type="number" min="10" max="90" id="rainThresh">
+        </div>
+        <div class="field">
+          <label for="coldThresh">Ngưỡng áo khoác lạnh (°C)</label>
+          <input type="number" min="10" max="28" id="coldThresh">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="uvThresh">Ngưỡng áo chống nắng (UV)</label>
+          <input type="number" min="3" max="11" id="uvThresh">
+        </div>
+        <div class="field">
+          <label for="pmThresh">Ngưỡng khẩu trang (PM2.5)</label>
+          <input type="number" min="10" max="100" id="pmThresh">
+        </div>
+      </div>
+      <div class="field">
+        <label for="refreshMin">Tự động cập nhật (phút)</label>
+        <select id="refreshMin">
+          <option value="10">10 phút</option>
+          <option value="15">15 phút</option>
+          <option value="30">30 phút</option>
+          <option value="60">60 phút</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <span>Tự làm dịu màn hình 22:30 – 05:30</span>
+        <input type="checkbox" id="autoDimCheck" style="width:20px;height:20px;">
+      </div>
+      <div class="tip-box">
+        <strong>Mẹo dùng iPhone 6s Plus làm màn hình treo/để bàn:</strong><br>
+        • Safari → nút Chia sẻ → <strong>Thêm vào Màn hình chính</strong>.<br>
+        • <strong>Cài đặt → Màn hình &amp; Độ sáng → Tự động khóa: Không</strong>.<br>
+        • Giảm độ sáng thủ công khi cắm sạc qua đêm để mát máy.
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="resetSettingsBtn">Mặc định</button>
+        <button class="btn-ghost" id="cancelSettingsBtn">Đóng</button>
+        <button class="btn-primary" id="saveSettingsBtn">Lưu &amp; cập nhật</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var STORAGE_CFG = "dn_weather_cfg_v1";
+      var STORAGE_CACHE = "dn_weather_cache_v1";
+
+      var DEFAULT_CFG = {
+        lat: 16.0544,
+        lon: 108.2022,
+        name: "Đà Nẵng",
+        rainThresh: 50,
+        coldThresh: 22,
+        uvThresh: 6,
+        pmThresh: 35,
+        refreshMin: 15,
+        autoDim: true,
+        manualDim: null, // null = auto, true/false = override
+        mapLayer: "rain"
+      };
+
+      var state = {
+        cfg: loadCfg(),
+        weather: null,
+        aqi: null,
+        lastUpdated: null,
+        selectedDay: 0, // 0 = today, 1 = tomorrow
+        userPickedDay: false,
+        refreshTimer: null,
+        mapIframeLoadedLayer: null
+      };
+
+      function loadCfg() {
+        try {
+          var raw = localStorage.getItem(STORAGE_CFG);
+          if (!raw) return cloneObj(DEFAULT_CFG);
+          var parsed = JSON.parse(raw);
+          var out = cloneObj(DEFAULT_CFG);
+          for (var k in parsed) {
+            if (Object.prototype.hasOwnProperty.call(parsed, k) && parsed[k] !== undefined) {
+              out[k] = parsed[k];
+            }
+          }
+          return out;
+        } catch (e) {
+          return cloneObj(DEFAULT_CFG);
+        }
+      }
+
+      function saveCfg() {
+        try {
+          localStorage.setItem(STORAGE_CFG, JSON.stringify(state.cfg));
+        } catch (e) {}
+      }
+
+      function cloneObj(o) {
+        var r = {};
+        for (var k in o) {
+          if (Object.prototype.hasOwnProperty.call(o, k)) r[k] = o[k];
+        }
+        return r;
+      }
+
+      function $(id) { return document.getElementById(id); }
+
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+      function round1(v) {
+        if (v === null || v === undefined || isNaN(v)) return "--";
+        return Math.round(v * 10) / 10;
+      }
+
+      function round0(v) {
+        if (v === null || v === undefined || isNaN(v)) return "--";
+        return Math.round(v);
+      }
+
+      function showToast(msg) {
+        var el = $("toast");
+        el.textContent = msg;
+        el.className = "toast show";
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(function () {
+          el.className = "toast";
+        }, 2200);
+      }
+
+      function setStatus(msg, isErr) {
+        var el = $("statusBar");
+        if (!msg) {
+          el.className = "status-bar";
+          el.textContent = "";
+          return;
+        }
+        el.textContent = msg;
+        el.className = "status-bar show" + (isErr ? " err" : "");
+      }
+
+      // WMO weather code mapping (Vietnamese)
+      var WMO = {
+        0:  { text: "Trời quang", emojiDay: "☀️", emojiNight: "🌙", kind: "clear" },
+        1:  { text: "Ít mây", emojiDay: "🌤️", emojiNight: "🌙", kind: "partly" },
+        2:  { text: "Có mây", emojiDay: "⛅", emojiNight: "☁️", kind: "partly" },
+        3:  { text: "Nhiều mây", emojiDay: "☁️", emojiNight: "☁️", kind: "cloud" },
+        45: { text: "Sương mù", emojiDay: "🌫️", emojiNight: "🌫️", kind: "fog" },
+        48: { text: "Sương mù ẩm", emojiDay: "🌫️", emojiNight: "🌫️", kind: "fog" },
+        51: { text: "Mưa phùn nhẹ", emojiDay: "🌦️", emojiNight: "🌧️", kind: "rain" },
+        53: { text: "Mưa phùn", emojiDay: "🌦️", emojiNight: "🌧️", kind: "rain" },
+        55: { text: "Mưa phùn dày", emojiDay: "🌧️", emojiNight: "🌧️", kind: "rain" },
+        61: { text: "Mưa nhẹ", emojiDay: "🌦️", emojiNight: "🌧️", kind: "rain" },
+        63: { text: "Mưa vừa", emojiDay: "🌧️", emojiNight: "🌧️", kind: "rain" },
+        65: { text: "Mưa to", emojiDay: "🌧️", emojiNight: "🌧️", kind: "heavy" },
+        80: { text: "Mưa rào nhẹ", emojiDay: "🌦️", emojiNight: "🌧️", kind: "rain" },
+        81: { text: "Mưa rào vừa", emojiDay: "🌧️", emojiNight: "🌧️", kind: "rain" },
+        82: { text: "Mưa rào rất to", emojiDay: "⛈️", emojiNight: "⛈️", kind: "storm" },
+        95: { text: "Dông sét", emojiDay: "⛈️", emojiNight: "⛈️", kind: "storm" },
+        96: { text: "Dông kèm mưa đá", emojiDay: "⛈️", emojiNight: "⛈️", kind: "storm" },
+        99: { text: "Dông mạnh", emojiDay: "⛈️", emojiNight: "⛈️", kind: "storm" }
+      };
+
+      function getWmo(code, isDay) {
+        var info = WMO[code] || { text: "Có mây", emojiDay: "⛅", emojiNight: "☁️", kind: "partly" };
+        return {
+          text: info.text,
+          emoji: isDay ? info.emojiDay : info.emojiNight,
+          kind: info.kind
+        };
+      }
+
+      function heroSvg(kind, isDay) {
+        var sun = '<circle cx="34" cy="28" r="13" fill="#fbbf24"/>' +
+          '<g stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round">' +
+          '<line x1="34" y1="8" x2="34" y2="12"/><line x1="34" y1="44" x2="34" y2="48"/>' +
+          '<line x1="14" y1="28" x2="18" y2="28"/><line x1="50" y1="28" x2="54" y2="28"/>' +
+          '<line x1="20" y1="14" x2="23" y2="17"/><line x1="45" y1="39" x2="48" y2="42"/>' +
+          '<line x1="48" y1="14" x2="45" y2="17"/><line x1="23" y1="39" x2="20" y2="42"/></g>';
+        var moon = '<path d="M39 14a16 16 0 1 0 11 27 13 13 0 0 1-11-27z" fill="#fde68a"/>';
+        var cloud = '<path d="M18 46h28a10 10 0 0 0 1-19.9A13.5 13.5 0 0 0 21.5 23 11.5 11.5 0 0 0 18 46z" fill="#cbd5e1"/>';
+        var cloudDark = '<path d="M18 44h28a10 10 0 0 0 1-19.9A13.5 13.5 0 0 0 21.5 21 11.5 11.5 0 0 0 18 44z" fill="#94a3b8"/>';
+        var rain = '<g stroke="#38bdf8" stroke-width="3" stroke-linecap="round"><line x1="24" y1="49" x2="21" y2="56"/><line x1="34" y1="49" x2="31" y2="56"/><line x1="44" y1="49" x2="41" y2="56"/></g>';
+        var bolt = '<polygon points="34,42 27,52 33,52 30,60 40,48 34,48" fill="#fde047"/>';
+
+        var inner = "";
+        if (kind === "clear") inner = isDay ? sun : moon;
+        else if (kind === "partly") inner = (isDay ? '<g transform="translate(8,-6) scale(0.8)">' + sun + '</g>' : '<g transform="translate(10,-6) scale(0.8)">' + moon + '</g>') + cloud;
+        else if (kind === "cloud" || kind === "fog") inner = cloudDark + (kind === "fog" ? '<g stroke="#64748b" stroke-width="2.5" stroke-linecap="round"><line x1="16" y1="51" x2="48" y2="51"/><line x1="22" y1="56" x2="44" y2="56"/></g>' : "");
+        else if (kind === "rain" || kind === "heavy") inner = cloudDark + rain;
+        else if (kind === "storm") inner = cloudDark + bolt;
+        else inner = cloud;
+
+        return '<svg viewBox="0 0 64 64" width="62" height="62" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>';
+      }
+
+      // Clock & Night Dim
+      var DAYS_VI = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+
+      function updateClock() {
+        var now = new Date();
+        $("clock").textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+        $("clockSec").textContent = ":" + pad(now.getSeconds());
+        var dStr = DAYS_VI[now.getDay()] + ", " + pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
+        $("dateLine").textContent = dStr + " · " + state.cfg.name;
+        applyNightDim(now);
+      }
+
+      function applyNightDim(now) {
+        var mins = now.getHours() * 60 + now.getMinutes();
+        var inNight = (mins >= 22 * 60 + 30) || (mins < 5 * 60 + 30);
+        var shouldDim = state.cfg.manualDim !== null ? state.cfg.manualDim : (state.cfg.autoDim && inNight);
+        if (shouldDim) {
+          document.body.classList.add("night-dim");
+          $("dimBtn").classList.add("active");
+        } else {
+          document.body.classList.remove("night-dim");
+          $("dimBtn").classList.remove("active");
+        }
+      }
+
+      // Fetch helpers
+      function buildWeatherUrl() {
+        var c = state.cfg;
+        return "https://api.open-meteo.com/v1/forecast" +
+          "?latitude=" + encodeURIComponent(c.lat) +
+          "&longitude=" + encodeURIComponent(c.lon) +
+          "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m" +
+          "&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,uv_index,wind_speed_10m" +
+          "&daily=weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_sum,precipitation_probability_max,sunrise,sunset" +
+          "&timezone=Asia%2FHo_Chi_Minh&forecast_days=2";
+      }
+
+      function buildAqiUrl() {
+        var c = state.cfg;
+        return "https://air-quality-api.open-meteo.com/v1/air-quality" +
+          "?latitude=" + encodeURIComponent(c.lat) +
+          "&longitude=" + encodeURIComponent(c.lon) +
+          "&current=pm2_5,pm10,us_aqi" +
+          "&hourly=pm2_5,pm10,us_aqi" +
+          "&timezone=Asia%2FHo_Chi_Minh&forecast_days=2";
+      }
+
+      function fetchData(manual) {
+        var btn = $("refreshBtn");
+        btn.classList.add("spinning");
+
+        Promise.all([
+          fetch(buildWeatherUrl(), { cache: "no-store" }).then(function (r) {
+            if (!r.ok) throw new Error("Weather HTTP " + r.status);
+            return r.json();
+          }),
+          fetch(buildAqiUrl(), { cache: "no-store" }).then(function (r) {
+            if (!r.ok) throw new Error("AQI HTTP " + r.status);
+            return r.json();
+          })
+        ]).then(function (res) {
+          state.weather = res[0];
+          state.aqi = res[1];
+          state.lastUpdated = Date.now();
+          try {
+            localStorage.setItem(STORAGE_CACHE, JSON.stringify({
+              weather: state.weather,
+              aqi: state.aqi,
+              lastUpdated: state.lastUpdated,
+              lat: state.cfg.lat,
+              lon: state.cfg.lon
+            }));
+          } catch (e) {}
+
+          if (!state.userPickedDay) {
+            // After 20:00 default to Tomorrow so the checklist is immediately useful
+            state.selectedDay = (new Date().getHours() >= 20) ? 1 : 0;
+          }
+
+          setStatus("", false);
+          renderAll();
+          if (manual) showToast("Đã cập nhật dữ liệu mới nhất");
+        }).catch(function (err) {
+          var cacheMsg = state.lastUpdated ? ("Đang hiện dữ liệu cũ lúc " + fmtTime(new Date(state.lastUpdated)) + ".") : "Chưa có dữ liệu lưu sẵn.";
+          setStatus("Không kết nối được Open-Meteo (" + err.message + "). " + cacheMsg, true);
+        }).then(function () {
+          btn.classList.remove("spinning");
+        });
+      }
+
+      function fmtTime(d) {
+        return pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+
+      function isoHourStr(iso) {
+        // "2026-12-30T21:00" -> "21:00"
+        if (!iso || iso.length < 16) return "--:--";
+        return iso.slice(11, 16);
+      }
+
+      function isoDateStr(iso) {
+        if (!iso || iso.length < 10) return "";
+        return iso.slice(0, 10);
+      }
+
+      function findCurrentHourIndex(hourlyTimes) {
+        var now = new Date();
+        var key = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "T" + pad(now.getHours()) + ":00";
+        for (var i = 0; i < hourlyTimes.length; i++) {
+          if (hourlyTimes[i] === key) return i;
+        }
+        return 0;
+      }
+
+      // Badges
+      function humInfo(h) {
+        if (h >= 85) return { label: "Rất ẩm", cls: "sky", note: "Trời nồm/ẩm cao, lâu khô đồ" };
+        if (h >= 70) return { label: "Ẩm", cls: "sky", note: "Không khí hơi ẩm, dễ chịu" };
+        if (h >= 45) return { label: "Dễ chịu", cls: "good", note: "Độ ẩm lý tưởng" };
+        return { label: "Khô", cls: "warn", note: "Nên uống đủ nước" };
+      }
+
+      function pmInfo(pm, aqi) {
+        if (pm >= 55 || aqi >= 151) return { label: "Kém", cls: "bad" };
+        if (pm >= 35 || aqi >= 101) return { label: "Nhạy cảm", cls: "warn" };
+        if (pm >= 12 || aqi >= 51) return { label: "Trung bình", cls: "warn" };
+        return { label: "Tốt", cls: "good" };
+      }
+
+      function uvInfo(uv) {
+        if (uv >= 8) return { label: "Rất cao", cls: "bad" };
+        if (uv >= 6) return { label: "Cao", cls: "warn" };
+        if (uv >= 3) return { label: "Vừa", cls: "sky" };
+        return { label: "Thấp", cls: "good" };
+      }
+
+      function rainInfo(prob) {
+        if (prob >= 60) return { label: "Mưa cao", cls: "bad" };
+        if (prob >= 30) return { label: "Có thể", cls: "warn" };
+        return { label: "Ít mưa", cls: "good" };
+      }
+
+      function renderAll() {
+        var w = state.weather;
+        var a = state.aqi;
+        if (!w || !w.current) return;
+
+        var cur = w.current;
+        var daily = w.daily;
+        var wh = w.hourly;
+        var ah = a && a.hourly ? a.hourly : null;
+        var curIdx = findCurrentHourIndex(wh.time);
+        var wmo = getWmo(cur.weather_code, cur.is_day === 1);
+
+        // Hero
+        $("heroIcon").innerHTML = heroSvg(wmo.kind, cur.is_day === 1);
+        $("curTemp").textContent = round1(cur.temperature_2m);
+        $("curDesc").textContent = wmo.text;
+        $("curFeel").textContent = round1(cur.apparent_temperature) + "°C";
+        $("todayRange").textContent = round0(daily.temperature_2m_max[0]) + "° / " + round0(daily.temperature_2m_min[0]) + "°";
+        $("curWind").textContent = round1(cur.wind_speed_10m) + " km/h";
+        $("sunTimes").textContent = "☀ " + isoHourStr(daily.sunrise[0]) + " · ☾ " + isoHourStr(daily.sunset[0]);
+
+        // Metric 1: Humidity
+        var hVal = cur.relative_humidity_2m;
+        var hi = humInfo(hVal);
+        $("curHum").textContent = round0(hVal);
+        $("humBadge").textContent = hi.label;
+        $("humBadge").className = "pill " + hi.cls;
+        $("humSub").textContent = hi.note;
+
+        // Metric 2: PM2.5 / AQI
+        var curPm = (a && a.current && a.current.pm2_5 !== undefined) ? a.current.pm2_5 : null;
+        var curAqi = (a && a.current && a.current.us_aqi !== undefined) ? a.current.us_aqi : null;
+        var curPm10 = (a && a.current && a.current.pm10 !== undefined) ? a.current.pm10 : null;
+        if (curPm !== null) {
+          var pi = pmInfo(curPm, curAqi || 0);
+          $("curPM").textContent = round1(curPm);
+          $("pmBadge").textContent = pi.label;
+          $("pmBadge").className = "pill " + pi.cls;
+          $("pmSub").textContent = "US AQI: " + round0(curAqi) + " · PM10: " + round0(curPm10);
+        }
+
+        // Metric 3: UV
+        var curUv = wh.uv_index ? wh.uv_index[curIdx] : 0;
+        var maxUvToday = daily.uv_index_max ? daily.uv_index_max[0] : 0;
+        var ui = uvInfo(curUv);
+        $("curUV").textContent = round1(curUv);
+        $("uvBadge").textContent = ui.label;
+        $("uvBadge").className = "pill " + ui.cls;
+        $("uvSub").textContent = "Đỉnh hôm nay: UV " + round1(maxUvToday);
+
+        // Metric 4: Rain (current hour / max today)
+        var curRainP = wh.precipitation_probability ? wh.precipitation_probability[curIdx] : 0;
+        var maxRainToday = daily.precipitation_probability_max ? daily.precipitation_probability_max[0] : 0;
+        var sumRainToday = daily.precipitation_sum ? daily.precipitation_sum[0] : 0;
+        var ri = rainInfo(Math.max(curRainP || 0, maxRainToday || 0));
+        $("curRainProb").textContent = round0(curRainP);
+        $("rainBadge").textContent = ri.label;
+        $("rainBadge").className = "pill " + ri.cls;
+        $("rainSub").textContent = "Max hôm nay: " + round0(maxRainToday) + "% · " + round1(sumRainToday) + " mm";
+
+        // Update tag & footer
+        if (state.lastUpdated) {
+          $("updateTag").textContent = "Cập nhật " + fmtTime(new Date(state.lastUpdated));
+        }
+        $("locFooter").textContent = state.cfg.name + " (" + Number(state.cfg.lat).toFixed(4) + ", " + Number(state.cfg.lon).toFixed(4) + ") · Tự làm mới mỗi " + state.cfg.refreshMin + " phút";
+
+        // Day tabs
+        $("tabToday").className = "day-tab" + (state.selectedDay === 0 ? " active" : "");
+        $("tabTomorrow").className = "day-tab" + (state.selectedDay === 1 ? " active" : "");
+
+        renderGear(state.selectedDay, w, a, curIdx);
+        renderHourly(w, a, curIdx);
+      }
+
+      function renderGear(dayIdx, w, a, curIdx) {
+        var wh = w.hourly;
+        var ah = a && a.hourly ? a.hourly : null;
+        var targetDate = w.daily.time[dayIdx];
+        var nowHour = new Date().getHours();
+        var minStartHour = (dayIdx === 0) ? Math.min(Math.max(nowHour, 6), 23) : 6;
+        var maxEndHour = 22;
+
+        // Collect hourly indices for the chosen active window
+        var idxs = [];
+        for (var i = 0; i < wh.time.length; i++) {
+          if (isoDateStr(wh.time[i]) === targetDate) {
+            var hr = parseInt(wh.time[i].slice(11, 13), 10);
+            if (hr >= minStartHour && hr <= maxEndHour) idxs.push(i);
+          }
+        }
+        // Fallback if very late night
+        if (idxs.length === 0) {
+          for (var j = 0; j < wh.time.length; j++) {
+            if (isoDateStr(wh.time[j]) === targetDate) idxs.push(j);
+          }
+        }
+
+        // Stats across window
+        var maxRainP = 0, maxRainPHr = "--", sumRain = 0;
+        var minFeel = 999, minFeelHr = "--", minTemp = 999, maxTemp = -999;
+        var maxUv = 0, maxUvHr = "--";
+        var maxWind = 0;
+        var maxPm = 0, maxPmHr = "--", maxAqi = 0;
+
+        for (var k = 0; k < idxs.length; k++) {
+          var idx = idxs[k];
+          var hrLabel = isoHourStr(wh.time[idx]);
+
+          var rp = wh.precipitation_probability[idx] || 0;
+          if (rp > maxRainP) { maxRainP = rp; maxRainPHr = hrLabel; }
+          sumRain += (wh.precipitation[idx] || 0);
+
+          var f = wh.apparent_temperature[idx];
+          if (f !== null && f < minFeel) { minFeel = f; minFeelHr = hrLabel; }
+          var t = wh.temperature_2m[idx];
+          if (t !== null && t < minTemp) minTemp = t;
+          if (t !== null && t > maxTemp) maxTemp = t;
+
+          var uv = wh.uv_index ? (wh.uv_index[idx] || 0) : 0;
+          if (uv > maxUv) { maxUv = uv; maxUvHr = hrLabel; }
+
+          var wd = wh.wind_speed_10m ? (wh.wind_speed_10m[idx] || 0) : 0;
+          if (wd > maxWind) maxWind = wd;
+
+          if (ah && ah.pm2_5 && ah.pm2_5[idx] !== undefined && ah.pm2_5[idx] !== null) {
+            var pm = ah.pm2_5[idx];
+            if (pm > maxPm) { maxPm = pm; maxPmHr = hrLabel; }
+          }
+          if (ah && ah.us_aqi && ah.us_aqi[idx] !== undefined && ah.us_aqi[idx] !== null) {
+            if (ah.us_aqi[idx] > maxAqi) maxAqi = ah.us_aqi[idx];
+          }
+        }
+
+        // Also check daily full values
+        var fullMinT = w.daily.temperature_2m_min[dayIdx];
+        var fullMaxT = w.daily.temperature_2m_max[dayIdx];
+        var tempSwing = fullMaxT - fullMinT;
+        if (dayIdx === 0 && nowHour >= 20) {
+          // keep late-night summary honest
+        }
+
+        var cfg = state.cfg;
+        var items = [];
+        var mustBring = [];
+
+        // 1. Áo mưa
+        var rainLevel = "good", rainBadge = "KHÔNG CẦN", rainReason = "";
+        if (maxRainP >= cfg.rainThresh || sumRain >= 1.5) {
+          rainLevel = "bad";
+          rainBadge = "NÊN MANG";
+          rainReason = "Khả năng mưa tới " + round0(maxRainP) + "% (đỉnh lúc " + maxRainPHr + "), tổng ~" + round1(sumRain) + " mm.";
+          mustBring.push("áo mưa");
+        } else if (maxRainP >= 30 || sumRain >= 0.3) {
+          rainLevel = "warn";
+          rainBadge = "PHÒNG HỜ";
+          rainReason = "Có thể mưa nhẹ " + round0(maxRainP) + "% quanh " + maxRainPHr + " (" + round1(sumRain) + " mm) — nên để sẵn áo mưa gọn trong cốp.";
+        } else {
+          rainReason = "Ít khả năng mưa (cao nhất " + round0(maxRainP) + "%" + (maxRainP > 0 ? " lúc " + maxRainPHr : "") + ").";
+        }
+        items.push({ emoji: "🧥", iconOverride: "☔", name: "Áo mưa / Ô", level: rainLevel, badge: rainBadge, reason: rainReason });
+
+        // 2. Áo khoác (lạnh, gió, chênh nhiệt & chống nắng)
+        var jacketReasons = [];
+        var needWarm = (minTemp < cfg.coldThresh || (minFeel < cfg.coldThresh - 1));
+        var needSun = (maxUv >= cfg.uvThresh);
+        var needWind = (maxWind >= 25 && minTemp < 26);
+        var needSwing = (tempSwing >= 7);
+
+        var jacketName = "Áo khoác";
+        var jacketEmoji = "🧥";
+        var jacketLevel = "good";
+        var jacketBadge = "KHÔNG CẦN";
+
+        if (needWarm) {
+          jacketReasons.push("trời se lạnh (thấp nhất " + round1(minTemp) + "°C lúc " + minFeelHr + ")");
+        }
+        if (needWind) {
+          jacketReasons.push("gió khá mạnh (~" + round0(maxWind) + " km/h)");
+        }
+        if (needSun) {
+          jacketReasons.push("nắng gắt UV " + round1(maxUv) + " (đỉnh " + maxUvHr + ")" + (maxUv >= 8 ? " — nhớ kính râm / kem chống nắng" : ""));
+        }
+        if (!needWarm && !needSun && needSwing) {
+          jacketReasons.push("ngày–đêm chênh nhiệt " + round1(tempSwing) + "°C (" + round0(fullMinT) + "°–" + round0(fullMaxT) + "°)");
+        }
+
+        if (needWarm && needSun) {
+          jacketName = "Áo khoác đa năng (giữ ấm + chống nắng)";
+          jacketLevel = "warn";
+          jacketBadge = "NÊN MANG";
+          mustBring.push("áo khoác");
+        } else if (needWarm) {
+          jacketName = minTemp < 18 ? "Áo khoác ấm" : "Áo khoác gió / mỏng";
+          jacketLevel = minTemp < 18 ? "bad" : "sky";
+          jacketBadge = "NÊN MANG";
+          mustBring.push(jacketName.toLowerCase());
+        } else if (needSun) {
+          jacketName = "Áo khoác chống nắng";
+          jacketEmoji = "🧢";
+          jacketLevel = maxUv >= 8 ? "bad" : "warn";
+          jacketBadge = "NÊN MANG";
+          mustBring.push("áo chống nắng");
+        } else if (needWind || needSwing) {
+          jacketName = "Áo khoác mỏng";
+          jacketLevel = "sky";
+          jacketBadge = "TÙY CHỌN";
+        }
+
+        var jacketText = jacketReasons.length > 0
+          ? ("Vì " + jacketReasons.join("; ") + ".")
+          : ("Nhiệt độ dễ chịu " + round0(minTemp) + "°–" + round0(maxTemp) + "°C, UV tối đa " + round1(maxUv) + ".");
+        items.push({ emoji: jacketEmoji, name: jacketName, level: jacketLevel, badge: jacketBadge, reason: jacketText });
+
+        // 3. Khẩu trang
+        var maskLevel = "good", maskBadge = "TÙY CHỌN", maskName = "Khẩu trang", maskReason = "";
+        if (maxPm >= cfg.pmThresh || maxAqi >= 110) {
+          maskLevel = (maxPm >= 55 || maxAqi >= 150) ? "bad" : "warn";
+          maskBadge = "NÊN MANG";
+          maskName = "Khẩu trang lọc bụi (KF94 / KN95)";
+          maskReason = "Bụi mịn PM2.5 cao nhất " + round1(maxPm) + " µg/m³ (lúc " + maxPmHr + "), US AQI tới " + round0(maxAqi) + ".";
+          mustBring.push("khẩu trang bụi mịn");
+        } else if (maxPm >= 15 || maxAqi >= 75) {
+          maskLevel = "sky";
+          maskBadge = "KHUYÊN DÙNG";
+          maskName = "Khẩu trang y tế / vải dày";
+          maskReason = "Không khí mức trung bình (PM2.5 đỉnh " + round1(maxPm) + " µg/m³ lúc " + maxPmHr + ", AQI " + round0(maxAqi) + ").";
+          mustBring.push("khẩu trang");
+        } else {
+          maskReason = "Không khí Đà Nẵng khá sạch (PM2.5 đỉnh " + round1(maxPm) + " µg/m³, AQI " + round0(maxAqi) + "). Vẫn nên đeo khi đi xe giờ đông.";
+        }
+        items.push({ emoji: "😷", name: maskName, level: maskLevel, badge: maskBadge, reason: maskReason });
+
+        // Verdict line
+        var dayLabel = (dayIdx === 0)
+          ? (nowHour >= 20 ? "Đêm nay (còn lại)" : "Hôm nay")
+          : "Ngày mai";
+        var verdict = "";
+        if (mustBring.length > 0) {
+          verdict = dayLabel + ": Nên mang theo " + mustBring.join(", ") + ".";
+        } else if (rainLevel === "warn" || jacketLevel === "sky") {
+          verdict = dayLabel + ": Thời tiết khá dễ chịu, cân nhắc mang thêm đồ phòng hờ bên dưới.";
+        } else {
+          verdict = dayLabel + ": Thời tiết thuận lợi, không khí tốt — đi nhẹ nhàng thôi!";
+        }
+        $("gearVerdict").textContent = verdict;
+
+        // Render list
+        var html = "";
+        for (var m = 0; m < items.length; m++) {
+          var it = items[m];
+          var em = it.iconOverride || it.emoji;
+          html += '<div class="gear-item level-' + it.level + '">' +
+            '<div class="gear-emoji">' + em + '</div>' +
+            '<div class="gear-body">' +
+              '<div class="gear-top">' +
+                '<span class="gear-name">' + it.name + '</span>' +
+                '<span class="pill ' + it.level + '">' + it.badge + '</span>' +
+              '</div>' +
+              '<div class="gear-reason">' + it.reason + '</div>' +
+            '</div>' +
+          '</div>';
+        }
+        $("gearList").innerHTML = html;
+      }
+
+      function renderHourly(w, a, curIdx) {
+        var wh = w.hourly;
+        var ah = a && a.hourly ? a.hourly : null;
+        var html = "";
+        var count = Math.min(18, wh.time.length - curIdx);
+
+        for (var i = 0; i < count; i++) {
+          var idx = curIdx + i;
+          var hr = isoHourStr(wh.time[idx]);
+          var hNum = parseInt(hr.slice(0, 2), 10);
+          var isDay = (hNum >= 6 && hNum < 18);
+          var wmo = getWmo(wh.weather_code[idx], isDay);
+          var t = round0(wh.temperature_2m[idx]);
+          var rp = round0(wh.precipitation_probability[idx] || 0);
+          var uv = wh.uv_index ? round0(wh.uv_index[idx] || 0) : 0;
+          var pm = (ah && ah.pm2_5 && ah.pm2_5[idx] !== undefined && ah.pm2_5[idx] !== null) ? round0(ah.pm2_5[idx]) : "--";
+          var isTomorrow = (isoDateStr(wh.time[idx]) !== w.daily.time[0]);
+          var label = (i === 0) ? "Bây giờ" : (hr === "00:00" && isTomorrow ? "Mai 0h" : hr);
+
+          html += '<div class="h-item' + (i === 0 ? " now" : "") + '">' +
+            '<div class="h-time">' + label + '</div>' +
+            '<div class="h-icon">' + wmo.emoji + '</div>' +
+            '<div class="h-temp">' + t + '°</div>' +
+            '<div class="h-meta">' +
+              '<div class="h-rain">💧 ' + rp + '%</div>' +
+              (uv > 0 ? '<div class="h-uv">☀ UV ' + uv + '</div>' : '<div class="h-pm">PM ' + pm + '</div>') +
+            '</div>' +
+          '</div>';
+        }
+        $("hourlyScroll").innerHTML = html;
+      }
+
+      // Windy Embed
+      function renderMap() {
+        var layer = state.cfg.mapLayer || "rain";
+        var btns = $("mapTabs").querySelectorAll(".map-tab");
+        for (var i = 0; i < btns.length; i++) {
+          var bl = btns[i].getAttribute("data-layer");
+          btns[i].className = "map-tab" + (bl === layer ? " active" : "");
+        }
+
+        var wrap = $("mapWrap");
+        if (layer === "off") {
+          wrap.classList.add("collapsed");
+          wrap.innerHTML = "";
+          state.mapIframeLoadedLayer = null;
+          return;
+        }
+
+        wrap.classList.remove("collapsed");
+        var key = layer + "@" + Number(state.cfg.lat).toFixed(3) + "," + Number(state.cfg.lon).toFixed(3);
+        if (state.mapIframeLoadedLayer === key) return;
+
+        var url = "https://embed.windy.com/embed2.html" +
+          "?lat=" + encodeURIComponent(state.cfg.lat) +
+          "&lon=" + encodeURIComponent(state.cfg.lon) +
+          "&detailLat=" + encodeURIComponent(state.cfg.lat) +
+          "&detailLon=" + encodeURIComponent(state.cfg.lon) +
+          "&width=650&height=450&zoom=9&level=surface" +
+          "&overlay=" + encodeURIComponent(layer) +
+          "&product=ecmwf&menu=&message=true&marker=true&calendar=now&pressure=&type=map&location=coordinates" +
+          "&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1";
+
+        wrap.innerHTML = '<iframe src="' + url + '" loading="lazy" title="Bản đồ Windy Đà Nẵng" allowfullscreen></iframe>';
+        state.mapIframeLoadedLayer = key;
+      }
+
+      // Auto-refresh scheduling
+      function scheduleRefresh() {
+        if (state.refreshTimer) clearInterval(state.refreshTimer);
+        var ms = Math.max(5, Number(state.cfg.refreshMin) || 15) * 60 * 1000;
+        state.refreshTimer = setInterval(function () {
+          fetchData(false);
+        }, ms);
+      }
+
+      // Settings Modal
+      function openSettings() {
+        var c = state.cfg;
+        $("latInput").value = c.lat;
+        $("lonInput").value = c.lon;
+        $("rainThresh").value = c.rainThresh;
+        $("coldThresh").value = c.coldThresh;
+        $("uvThresh").value = c.uvThresh;
+        $("pmThresh").value = c.pmThresh;
+        $("refreshMin").value = String(c.refreshMin);
+        $("autoDimCheck").checked = !!c.autoDim;
+
+        // Match preset
+        var sel = $("presetSelect");
+        var matched = false;
+        for (var i = 0; i < sel.options.length; i++) {
+          var v = sel.options[i].value.split(",");
+          if (v[0] !== "custom" && Math.abs(parseFloat(v[0]) - c.lat) < 0.002 && Math.abs(parseFloat(v[1]) - c.lon) < 0.002) {
+            sel.selectedIndex = i;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) sel.value = "custom,custom,Tùy chỉnh";
+        $("settingsModal").classList.add("open");
+      }
+
+      function closeSettings() {
+        $("settingsModal").classList.remove("open");
+      }
+
+      // Bind events
+      $("refreshBtn").addEventListener("click", function () {
+        fetchData(true);
+      });
+
+      $("dimBtn").addEventListener("click", function () {
+        var currentlyDim = document.body.classList.contains("night-dim");
+        state.cfg.manualDim = !currentlyDim;
+        saveCfg();
+        applyNightDim(new Date());
+        showToast(state.cfg.manualDim ? "Đã bật chế độ dịu mắt" : "Đã tắt chế độ dịu mắt");
+      });
+
+      $("tabToday").addEventListener("click", function () {
+        state.userPickedDay = true;
+        state.selectedDay = 0;
+        renderAll();
+      });
+
+      $("tabTomorrow").addEventListener("click", function () {
+        state.userPickedDay = true;
+        state.selectedDay = 1;
+        renderAll();
+      });
+
+      $("mapTabs").addEventListener("click", function (e) {
+        var btn = e.target;
+        if (!btn || !btn.getAttribute) return;
+        var layer = btn.getAttribute("data-layer");
+        if (!layer) return;
+        state.cfg.mapLayer = layer;
+        saveCfg();
+        renderMap();
+      });
+
+      $("settingsBtn").addEventListener("click", openSettings);
+      $("cancelSettingsBtn").addEventListener("click", closeSettings);
+      $("settingsModal").addEventListener("click", function (e) {
+        if (e.target === $("settingsModal")) closeSettings();
+      });
+
+      $("presetSelect").addEventListener("change", function () {
+        var parts = this.value.split(",");
+        if (parts[0] !== "custom") {
+          $("latInput").value = parts[0];
+          $("lonInput").value = parts[1];
+        }
+      });
+
+      $("resetSettingsBtn").addEventListener("click", function () {
+        state.cfg = cloneObj(DEFAULT_CFG);
+        saveCfg();
+        closeSettings();
+        scheduleRefresh();
+        renderMap();
+        fetchData(true);
+      });
+
+      $("saveSettingsBtn").addEventListener("click", function () {
+        var lat = parseFloat($("latInput").value);
+        var lon = parseFloat($("lonInput").value);
+        if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+          showToast("Tọa độ chưa hợp lệ!");
+          return;
+        }
+        var selOpt = $("presetSelect").value.split(",");
+        var locName = (selOpt[0] !== "custom") ? selOpt[2] : "Vị trí tùy chỉnh";
+
+        state.cfg.lat = lat;
+        state.cfg.lon = lon;
+        state.cfg.name = locName;
+        state.cfg.rainThresh = Math.max(10, Math.min(90, parseInt($("rainThresh").value, 10) || 50));
+        state.cfg.coldThresh = Math.max(10, Math.min(28, parseInt($("coldThresh").value, 10) || 22));
+        state.cfg.uvThresh = Math.max(3, Math.min(11, parseInt($("uvThresh").value, 10) || 6));
+        state.cfg.pmThresh = Math.max(10, Math.min(100, parseInt($("pmThresh").value, 10) || 35));
+        state.cfg.refreshMin = parseInt($("refreshMin").value, 10) || 15;
+        state.cfg.autoDim = $("autoDimCheck").checked;
+        state.cfg.manualDim = null;
+        saveCfg();
+
+        closeSettings();
+        applyNightDim(new Date());
+        scheduleRefresh();
+        renderMap();
+        fetchData(true);
+      });
+
+      // Boot: show cached data immediately if matching coords
+      try {
+        var cachedRaw = localStorage.getItem(STORAGE_CACHE);
+        if (cachedRaw) {
+          var cached = JSON.parse(cachedRaw);
+          if (cached && cached.weather && Math.abs(cached.lat - state.cfg.lat) < 0.01 && Math.abs(cached.lon - state.cfg.lon) < 0.01) {
+            state.weather = cached.weather;
+            state.aqi = cached.aqi;
+            state.lastUpdated = cached.lastUpdated;
+            if (!state.userPickedDay) state.selectedDay = (new Date().getHours() >= 20) ? 1 : 0;
+            renderAll();
+          }
+        }
+      } catch (e) {}
+
+      updateClock();
+      setInterval(updateClock, 1000);
+      renderMap();
+      fetchData(false);
+      scheduleRefresh();
+
+      // Wake refresh when returning to app
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && (!state.lastUpdated || Date.now() - state.lastUpdated > 5 * 60 * 1000)) {
+          fetchData(false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

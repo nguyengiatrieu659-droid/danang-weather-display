@@ -1,0 +1,22 @@
+{
+  "name": "Thời Tiết Đà Nẵng",
+  "short_name": "TT Đà Nẵng",
+  "description": "Màn hình thời tiết, độ ẩm, bụi mịn PM2.5, UV và gợi ý mang đồ mỗi ngày cho Đà Nẵng.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
